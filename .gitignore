@@ -1,0 +1,21 @@
+# Maven build output
+target/
+
+# Java compiled files
+*.class
+
+# VS Code local settings
+.vscode/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
