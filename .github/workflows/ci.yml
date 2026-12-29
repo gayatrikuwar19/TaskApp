@@ -22,9 +22,18 @@ jobs:
 
       - name: Build Application
         run: mvn clean package
-        
+
       - name: Build Docker Image
         run: docker build -t taskflow:latest .
+      - name: Login to ecr 
+        run: |
+          aws ecr get-login-password --region ap-southeast-2 | docker login --username AWS --password-stdin 869496622256.dkr.ecr.ap-southeast-2.amazonaws.com
+      - name: Tag docker Image
+        run: |
+          docker tag taskflow:latest 869496622256.dkr.ecr.ap-southeast-2.amazonaws.com/taskflow:latest
+      - name: Docker push
+        run: |
+          docker push 869496622256.dkr.ecr.ap-southeast-2.amazonaws.com/taskflow:latest
 
       - name: Upload JAR Artifact
         uses: actions/upload-artifact@v4
