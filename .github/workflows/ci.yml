@@ -10,6 +10,7 @@ jobs:
   build:
     name: Maven Build
     runs-on: [self-hosted, Linux, X64]
+    environment: UAT
 
     steps:
       - name: Checkout Source Code
@@ -24,19 +25,73 @@ jobs:
         run: mvn clean package
 
       - name: Build Docker Image
-        run: docker build -t taskflow:latest .
+        run: docker build -t taskflow:${{ github.sha }} .
       - name: Login to ecr 
         run: |
           aws ecr get-login-password --region ap-southeast-2 | docker login --username AWS --password-stdin 869496622256.dkr.ecr.ap-southeast-2.amazonaws.com
       - name: Tag docker Image
         run: |
-          docker tag taskflow:latest 869496622256.dkr.ecr.ap-southeast-2.amazonaws.com/taskflow:latest
+          docker tag taskflow:${{ github.sha }} 869496622256.dkr.ecr.ap-southeast-2.amazonaws.com/taskflow:${{ github.sha }}
       - name: Docker push
         run: |
-          docker push 869496622256.dkr.ecr.ap-southeast-2.amazonaws.com/taskflow:latest
+          docker push 869496622256.dkr.ecr.ap-southeast-2.amazonaws.com/taskflow:${{ github.sha }}
+      - name: Configure Kubernetes Access
+        env:
+          K8S_TOKEN: ${{ secrets.K8S_TOKEN }}
+          K8S_CA_CERT: ${{ secrets.K8S_CA_CERT }}
+          K8S_SERVER: ${{ vars.K8S_SERVER }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/kube"
+
+          printf '%s\n' "$K8S_CA_CERT" > "$RUNNER_TEMP/kube/ca.crt"
+
+          kubectl config --kubeconfig="$RUNNER_TEMP/kube/config" \
+            set-cluster taskflow-cluster \
+            --server="$K8S_SERVER" \
+            --certificate-authority="$RUNNER_TEMP/kube/ca.crt" \
+            --embed-certs=true
+
+          kubectl config --kubeconfig="$RUNNER_TEMP/kube/config" \
+            set-credentials github-actions \
+            --token="$K8S_TOKEN"
+
+          kubectl config --kubeconfig="$RUNNER_TEMP/kube/config" \
+            set-context taskflow-context \
+            --cluster=taskflow-cluster \
+            --user=github-actions \
+            --namespace=taskflow
+
+          kubectl config --kubeconfig="$RUNNER_TEMP/kube/config" \
+            use-context taskflow-context
+
+          chmod 600 "$RUNNER_TEMP/kube/config"
+
+          echo "KUBECONFIG=$RUNNER_TEMP/kube/config" >> "$GITHUB_ENV"
+
+
+      - name: Deploy to Kubernetes
+        env:
+          ECR_REPOSITORY: 869496622256.dkr.ecr.ap-southeast-2.amazonaws.com/taskflow
+        run: |
+          IMAGE="$ECR_REPOSITORY:${{ github.sha }}"
+
+          sed "s|REPLACE_WITH_ECR_IMAGE|$IMAGE|g" \
+            k8s/deployment.yaml | kubectl apply -f -
+
+          kubectl apply -f k8s/service.yaml
+
+          kubectl rollout status deployment/taskflow \
+            -n taskflow --timeout=180s
+
 
       - name: Upload JAR Artifact
         uses: actions/upload-artifact@v4
         with:
           name: taskflow-jar
           path: target/*.jar
+
+
+      - name: Cleanup Kubernetes Credentials
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/kube"
