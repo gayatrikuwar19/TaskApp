@@ -67,6 +67,27 @@ jobs:
           chmod 600 "$RUNNER_TEMP/kube/config"
 
           echo "KUBECONFIG=$RUNNER_TEMP/kube/config" >> "$GITHUB_ENV"
+              if [ -z "$K8S_TOKEN" ]; then
+            echo "ERROR: K8S_TOKEN is empty"
+            exit 1
+          fi
+          if [ -z "$K8S_TOKEN" ]; then
+            echo "ERROR: K8S_TOKEN is empty"
+            exit 1
+          fi
+
+          if [ -z "$K8S_CA_CERT" ]; then
+            echo "ERROR: K8S_CA_CERT is empty"
+            exit 1
+          fi
+
+          if [ -z "$K8S_SERVER" ]; then
+            echo "ERROR: K8S_SERVER is empty"
+            exit 1
+          fi
+
+          echo "Kubernetes environment settings are available"
+                 
 
 
       - name: Deploy to Kubernetes
