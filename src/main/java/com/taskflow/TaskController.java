@@ -13,6 +13,6 @@ public class TaskController {
 
     @GetMapping("/tasks")
     public String tasks() {
-    return "1. Learn Git, 2. Learn Docker, 3. Learn Kubernetes, 4. Learn CI/CD";
+    return "1. Learn Git, 2. Learn Docker, 3. Learn Kubernetes, 4. Learn CI/CD,5. learn python";
     }
 }
